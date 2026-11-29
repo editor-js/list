@@ -174,6 +174,9 @@ export default class ListTabulator<Renderer extends ListRenderer> {
             case 'Backspace':
               this.backspace(event);
               break;
+            case 'Delete':
+              this.deleteForward(event);
+              break;
             case 'Tab':
               if (event.shiftKey) {
                 this.shiftTab(event);
@@ -568,6 +571,61 @@ export default class ListTabulator<Renderer extends ListRenderer> {
   }
 
   /**
+   * Merge the next item into the current item on Delete at the end of its text.
+   * @param event - keydown
+   */
+  private deleteForward(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+
+    const currentItem = this.currentItem;
+    const listWrapper = this.listWrapper;
+    const selection = window.getSelection();
+
+    if (currentItem === null || listWrapper === undefined || !listWrapper.contains(currentItem) || selection === null || !selection.isCollapsed) {
+      return;
+    }
+
+    const content = getItemContentElement(currentItem);
+
+    if (!content || event.target !== content || !content.contains(selection.anchorNode)) {
+      return;
+    }
+
+    const range = selection.getRangeAt(0).cloneRange();
+
+    range.setEnd(content, content.childNodes.length);
+
+    const remainder = range.cloneContents();
+
+    remainder.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith('\n'));
+
+    const trailingText = remainder.textContent ?? '';
+
+    /** A single trailing line break can be the browser's caret placeholder. */
+    if ((trailingText !== '\n' && /[^\t\r ]/.test(trailingText)) || remainder.querySelector('img') !== null) {
+      return;
+    }
+
+    const items = getChildItems(listWrapper, false);
+    const nextItem = items[items.indexOf(currentItem) + 1];
+
+    if (nextItem === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (trailingText === '\n') {
+      range.deleteContents();
+    }
+
+    this.mergeItemWithPrevious(nextItem);
+  }
+
+  /**
    * Reduce indentation for current item
    * @param event - keydown
    */
@@ -926,9 +984,7 @@ export default class ListTabulator<Renderer extends ListRenderer> {
         targetChildWrapper.appendChild(childItem);
       });
     } else {
-      currentItemChildrenList.forEach((childItem) => {
-        targetChildWrapper.prepend(childItem);
-      });
+      targetChildWrapper.prepend(...currentItemChildrenList);
     }
 
     /**
