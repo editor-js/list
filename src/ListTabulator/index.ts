@@ -601,10 +601,10 @@ export default class ListTabulator<Renderer extends ListRenderer> {
 
     remainder.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith('\n'));
 
-    const trailingText = remainder.textContent;
+    const trailingText = remainder.textContent ?? '';
 
     /** A single trailing line break can be the browser's caret placeholder. */
-    if ((trailingText !== '' && trailingText !== '\n') || remainder.querySelector('img') !== null) {
+    if ((trailingText !== '\n' && /[^\t\r ]/.test(trailingText)) || remainder.querySelector('img') !== null) {
       return;
     }
 
